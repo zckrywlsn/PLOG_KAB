@@ -1,0 +1,348 @@
+
+  <div class="col-9">
+  <?php
+    //select rows from Logs mysql database and formats the previous posts based on search.
+    //test from search content.inc
+    $servername = "localhost";
+    $username = "zckrywlsn";
+    $password = "password";
+    $DB = "csalog";
+    $conn = new mysqli($servername, $username, $password, $DB);
+  
+    if (!isset ($_POST["search"])){
+      $query = mysqli_real_escape_string($conn, $_POST["search"]);
+    }else{
+      $query = mysqli_real_escape_string($conn, $_POST["search"]);
+      echo '
+      <div class="alert alert-success" role="alert">
+        Searching for : ' . $query . '
+      </div>
+      ';
+    }
+    
+    $sql = "SELECT DISTINCT id FROM (SELECT reg_date,id,entry from posts UNION SELECT com_date,post_id,comment from comments ORDER BY reg_date DESC) sub WHERE entry LIKE '%".$query."%' ;";
+    
+  //finds the post id ordered by the most recent post or comment. 
+    $result = $conn->query($sql);
+    
+    if ($result->num_rows > 0) {
+        // output data of each row
+        while($row = $result->fetch_assoc()) {
+          
+          $post_sql = "SELECT reg_date, id, csa_name, classification, entry, post_type  FROM posts WHERE id LIKE '%". $row["id"]. "%';";
+          $post_result = $conn->query($post_sql);
+          $post_row = $post_result->fetch_assoc();
+          
+          $entry = nl2br($post_row["entry"]);
+          $noquotesEntry = str_replace('"', "", $entry);
+          $lessquotesEntry = str_replace('<-', "", $noquotesEntry); // i need to remember to make this a fucntion
+          echo '
+            <div class="card w-100">
+              <div class="card-body">
+                <h5 class="card-title">'.$post_row["post_type"].' <span class="badge bg-secondary">'.$post_row["csa_name"].'</span>'. $row["id"].'</h5>
+                <h6 class="card-subtitle mb-2 text-muted">'.$post_row["reg_date"].'</h6>
+                <p class="card-text">'.str_ireplace($query, '<b style="background:yellow">'.$query."</b>", $entry ).'</p>
+                <div class="btn-group-sm" role="group" aria-label="Basic outlined example">
+                  <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#edit_modal" data-bs-getId="'.$row["id"].'" data-bs-getText="'.strip_tags($lessquotesEntry).'" data-bs-getTitle="'.$post_row["post_type"].'">Edit</button>
+                  <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#comment_modal" data-bs-getId="'.$row["id"].'" data-bs-getTitle="'.$post_row["post_type"].'">Comment</button>
+                  <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete_modal" data-bs-getId="'.$row["id"].'" data-bs-getTitle="'.$post_row["post_type"].'">DELETE</button>
+                </div>';
+                $commId = $row["id"];
+                $com_sql = "SELECT com_date, com_id, com_csa, comment  FROM comments WHERE post_id LIKE '%". $commId ."%' ORDER BY com_date DESC";
+                $com_result = $conn->query($com_sql);
+                
+              if ($com_result->num_rows > 0) {
+                while($com_row = $com_result->fetch_assoc()) {
+                   $comment = nl2br($com_row["comment"]);
+                   $noquotesCom = str_replace('"', "", $comment);
+                   $lessquotesCom = str_replace('<-', "", $noquotesCom);
+                echo '
+                 <div class="card-body">
+                    <blockquote class="blockquote mb-0">
+                      <p class="card-text">'.str_ireplace($query, '<b style="background:yellow">'.$query."</b>", $comment ).'</p>
+                      <footer class="blockquote-footer">'.$com_row["com_csa"].'<cite title="Source Title">'.$com_row["com_date"].'</cite></footer>
+                    </blockquote>
+                    <div class="btn-group-sm" role="group" aria-label="Basic outlined example">
+                      <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#edit_modal" data-bs-getId="'.$row["id"].'" data-bs-getText="'.strip_tags($lessquotesCom).'" data-bs-getTitle="'.$post_row["post_type"].'">Edit</button>
+                      <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete_modal" data-bs-getId="'.$row["id"].'" data-bs-getTitle="'.$post_row["post_type"].'">DELETE</button>
+                    </div>
+                  </div>';
+                }
+              }
+                echo'
+              </div>
+            </div>
+            '; 
+        }//while
+        
+    } else {
+        echo "0 results";
+    }
+
+    $conn->close(); //move to end!
+  ?>
+  </div>
+ 
+<!-- POST Modal -->
+
+<div class="modal fade" id="post_modal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="staticBackdropLabel">New Post</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+
+      <form class="row g-3 needs-validation" novalidate action="index.php?page=post/" method="post">
+        <div class="col-md-4">
+          <label for="validationCustom01" class="form-label">Title</label>
+          <input type="text" class="form-control" id="validationCustom01" required name="inputType">
+          <div class="valid-feedback">
+            Looks good!
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label for="validationCustom02" class="form-label">Classification</label>
+          <select class="form-select" id="validationCustom02" required name="Class">
+            <option selected disabled value="">Choose...</option>
+            <option>Top</option>
+            <option>Sec</option>
+            <option>Unc</option>
+            <option>Less</option>
+          </select>
+          <div class="invalid-feedback">
+            Please select a Classification.
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label for="validationCustom03" class="form-label">Author</label>
+          <select class="form-select" id="validationCustom03" required name="Name">
+            <option selected disabled value="">Choose...</option>
+            <?php readCsaDat(); ?>
+          </select>
+          <div class="invalid-feedback">
+            Please select a CSA.
+          </div>
+        </div>
+        
+        <div class="input-group">
+          <label for="validationCustom04" class="form-label"></label>
+          <textarea class="form-control" aria-label="With textarea" rows="10" style="height:100%;" id="validationCustom04" required name="PassOn"></textarea>
+          <div class="invalid-feedback">
+            <figure class="text-end">
+              <blockquote class="blockquote">
+                <p>I can not read minds Please enter some text.</p>
+              </blockquote>
+            </figure>
+          </div>
+        </div>
+        
+        <div class="col-12">
+          <button class="btn btn-primary" type="submit">POST</button>
+        </div>
+      </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COMMENT Modal -->
+<div class="modal fade" id="comment_modal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="staticBackdropLabel">Comment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+
+      <form class="row g-3 needs-validation" novalidate action="index.php?page=post/" method="post">
+        <div class="col-md-3">
+          <label for="validationCustom03" class="form-label">Author</label>
+          <select class="form-select" id="validationCustom03" required name="Name">
+            <option selected disabled value="">Choose...</option>
+            <?php readCsaDat(); ?>
+          </select>
+          <div class="invalid-feedback">
+            Please select a CSA.
+          </div>
+        </div>
+        
+        <div class="input-group">
+          <label for="validationCustom04" class="form-label"></label>
+          <textarea class="form-control" aria-label="With textarea" rows="10" style="height:100%;" id="validationCustom04" required name="PassOn"></textarea>
+          <div class="invalid-feedback">
+            <figure class="text-end">
+              <blockquote class="blockquote">
+                <p>I can not read minds Please enter some text.</p>
+              </blockquote>
+            </figure>
+          </div>
+        </div>
+        
+        <div class="col-12">
+          <button class="btn btn-primary" type="submit">COMMENT</button>
+           <input type="hidden" name="commentId" />
+        </div>
+      </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT Modal  -->
+<div class="modal fade" id="edit_modal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="staticBackdropLabel">Edit</h5>
+        
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+
+      <form class="row g-3 needs-validation" novalidate action="index.php?page=post/" method="post">
+        <div class="col-md-4">
+          <label for="validationCustom01" class="form-label">Title</label>
+          <input type="text" class="form-control" id="validationCustom01" required name="inputType">
+          <div class="valid-feedback">
+            Looks good!
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <label for="validationCustom03" class="form-label">Author</label>
+          <select class="form-select" id="validationCustom03" required name="Name">
+            <option selected disabled value="">Choose...</option>
+            <?php readCsaDat(); ?>
+          </select>
+          <div class="invalid-feedback">
+            Please select a CSA.
+          </div>
+        </div>
+        
+        <div class="input-group">
+          <label for="validationCustom04" class="form-label"></label>
+          <textarea class="form-control" aria-label="With textarea" rows="10" style="height:100%;" id="validationCustom04" required name="PassOn"></textarea>
+          <div class="invalid-feedback">
+            <figure class="text-end">
+              <blockquote class="blockquote">
+                <p>I can not read minds Please enter some text.</p>
+              </blockquote>
+            </figure>
+          </div>
+        </div>
+        
+        <div class="col-12">
+          <button class="btn btn-primary" type="submit">EDIT</button>
+          <input type="hidden" name="editId" />
+        </div>
+      </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="modal fade" tabindex="-1" id="delete_modal" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Modal title</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you would like to delete this Post and all commentary??</p>
+        <p>This can not be undone and is persistent.</p>
+      </div>
+      <div class="modal-footer">
+       <form action="index.php?page=post/" method="post">
+          <button class="btn btn-danger" type="submit">DELETE</button>
+          <input type="hidden" name="deleteId" />
+        </div>
+      </form>
+    </div>
+  </div>
+</div> 
+
+<!--Validates that all fields are filed out before allwoing input form to be submittd -->
+<script>
+(function () {
+  'use strict'
+  // Fetch all the forms we want to apply custom Bootstrap validation styles to
+  var forms = document.querySelectorAll('.needs-validation')
+  // Loop over them and prevent submission
+  Array.prototype.slice.call(forms)
+    .forEach(function (form) {
+      form.addEventListener('submit', function (event) {
+        if (!form.checkValidity()) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        form.classList.add('was-validated')
+      }, false)
+    })
+})()
+
+
+var editModal = document.getElementById('edit_modal')
+editModal.addEventListener('show.bs.modal', function (event) {
+  // Button that triggered the modal
+  var button = event.relatedTarget
+  // Extract info from data-bs-* attributes
+  var inputId = button.getAttribute('data-bs-getId')
+  var textBlock = button.getAttribute('data-bs-getText')
+  var textTitle = button.getAttribute('data-bs-getTitle')
+  // Update the modal's content.
+  var modalTitle = editModal.querySelector('.modal-title')
+  var modalBodyText = editModal.querySelector('.modal-body textarea')
+  //modalBodyText = modalBodyText.replace('"','')
+  var modalBodyinput = editModal.querySelector('.modal-body input')
+  var modalBodycol12input = editModal.querySelector('.col-12 input')
+  
+  modalTitle.textContent = 'EDIT Post:  ' + textTitle
+  modalBodyText.value = textBlock
+  modalBodyinput.value = textTitle
+  modalBodycol12input.value = inputId
+})
+
+var commentModal = document.getElementById('comment_modal')
+commentModal.addEventListener('show.bs.modal', function (event) {
+  // Button that triggered the modal
+  var button = event.relatedTarget
+  // Extract info from data-bs-* attributes
+  var inputId = button.getAttribute('data-bs-getId')
+  var textBlock = button.getAttribute('data-bs-getText')
+  var textTitle = button.getAttribute('data-bs-getTitle')
+  // Update the modal's content.
+  var modalTitle = commentModal.querySelector('.modal-title')
+  var modalBodyText = commentModal.querySelector('.modal-body textarea')
+  //modalBodyText = modalBodyText.replace('"','')
+  var modalBodyinput = commentModal.querySelector('.modal-body input')
+  var modalBodycol12input = commentModal.querySelector('.col-12 input')
+  
+  modalTitle.textContent = 'Comment on Post: ' + textTitle
+  modalBodyText.value = textBlock
+  modalBodyinput.value = textTitle
+  modalBodycol12input.value = inputId
+})
+
+var deleteModal = document.getElementById('delete_modal')
+deleteModal.addEventListener('show.bs.modal', function (event) {
+  // Button that triggered the modal
+  var button = event.relatedTarget
+  // Extract info from data-bs-* attributes
+  var inputId = button.getAttribute('data-bs-getId')
+  var textTitle = button.getAttribute('data-bs-getTitle')
+  // Update the modal's content.
+  var modalTitle = deleteModal.querySelector('.modal-title')
+  var modalBodycol12input = deleteModal.querySelector('.modal-content input')
+  
+  modalTitle.textContent = 'Delete Post ' + inputId
+  modalBodycol12input.value = inputId
+})
+
+</script>
+
+ 

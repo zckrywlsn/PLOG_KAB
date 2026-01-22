@@ -1,0 +1,17 @@
+#plog style
+
+
+
+a.center {
+  /* Center horizontally*/
+  text-align: center;
+}
+.p_passblock{
+  padding-left: 40px;
+}
+blockquote p {
+    font-size: 0.8em !important;
+}
+blockquote-footer cite {
+  text-align: right;
+}
